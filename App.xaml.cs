@@ -21,6 +21,8 @@ namespace Dialed
 
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
                 Log("AppDomain", e.ExceptionObject as Exception);
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) =>
+                Log("UnobservedTask", e.Exception);
             this.UnhandledException += (_, e) =>
             {
                 Log("XamlUnhandled", e.Exception);
@@ -42,9 +44,15 @@ namespace Dialed
         {
             try
             {
-                var path = Path.Combine(Path.GetTempPath(), "dialed_crash.log");
+                var dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dialed");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, "crash.log");
+                // Keep one previous log so the file can't grow without bound.
+                if (File.Exists(path) && new FileInfo(path).Length > 1_000_000)
+                    File.Move(path, path + ".old", overwrite: true);
                 File.AppendAllText(path,
-                    $"[{DateTime.Now:O}] {source}\n{ex}\n\n");
+                    $"[{DateTime.Now:O}] v{typeof(App).Assembly.GetName().Version} {source}\n{ex}\n\n");
             }
             catch { /* best effort */ }
         }
